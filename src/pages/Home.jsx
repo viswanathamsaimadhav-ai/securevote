@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { base44 } from '@/api/base44Client';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/lib/AuthContext';
 import { useQuery } from '@tanstack/react-query';
-import { Shield, Lock, Link2, Vote, Users, ChevronRight } from 'lucide-react';
+import { Shield, Lock, Link2, Vote, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
@@ -11,29 +12,40 @@ import SecurityBadge from '@/components/voting/SecurityBadge';
 import BlockchainVisual from '@/components/voting/BlockchainVisual';
 
 export default function Home() {
-  const [user, setUser] = useState(null);
+  const { user } = useAuth();
   const [userVotes, setUserVotes] = useState([]);
 
   useEffect(() => {
-    const loadUser = async () => {
-      const isAuth = await base44.auth.isAuthenticated();
-      if (isAuth) {
-        const me = await base44.auth.me();
-        setUser(me);
-        const votes = await base44.entities.Vote.filter({ voter_email: me.email });
-        setUserVotes(votes);
+    const loadVotes = async () => {
+      if (!user) {
+        setUserVotes([]);
+        return;
       }
+      const { data } = await supabase
+        .from('votes')
+        .select('election_id')
+        .eq('voter_id', user.id);
+      setUserVotes(Array.isArray(data) ? data : []);
     };
-    loadUser();
-  }, []);
+    loadVotes();
+  }, [user]);
 
-  const { data: elections = [], isLoading } = useQuery({
+  const { data: elections = [] } = useQuery({
     queryKey: ['elections'],
-    queryFn: () => base44.entities.Election.list('-created_date')
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('elections')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error || !Array.isArray(data)) return [];
+      return data;
+    },
   });
 
+  const safeElections = Array.isArray(elections) ? elections : [];
+
   const hasVotedIn = (electionId) => {
-    return userVotes.some(v => v.election_id === electionId);
+    return userVotes.some((v) => v.election_id === electionId);
   };
 
   return (
@@ -80,16 +92,18 @@ export default function Home() {
                   </Button>
                 </Link>
               ) : (
-                <Button 
-                  onClick={() => base44.auth.redirectToLogin()}
-                  className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white px-8 py-6 text-lg rounded-xl shadow-lg shadow-blue-500/25"
-                >
-                  <Shield className="w-5 h-5 mr-2" />
-                  Get Started
-                </Button>
+                <Link to="/login">
+                  <Button className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white px-8 py-6 text-lg rounded-xl shadow-lg shadow-blue-500/25">
+                    <Shield className="w-5 h-5 mr-2" />
+                    Get Started
+                  </Button>
+                </Link>
               )}
               <Link to={createPageUrl('VerifyVote')}>
-                <Button variant="outline" className="border-slate-700 text-slate-300 hover:bg-slate-800 px-8 py-6 text-lg rounded-xl">
+                <Button
+                  variant="outline"
+                  className="border-slate-700 text-slate-300 hover:bg-slate-800 px-8 py-6 text-lg rounded-xl"
+                >
                   <Link2 className="w-5 h-5 mr-2" />
                   Verify a Vote
                 </Button>
@@ -107,21 +121,24 @@ export default function Home() {
               {
                 icon: Lock,
                 title: 'One Vote Per Voter',
-                description: 'Each authenticated voter can cast exactly one vote per election, preventing fraud.',
-                gradient: 'from-blue-600 to-blue-800'
+                description:
+                  'Each authenticated voter can cast exactly one vote per election, preventing fraud.',
+                gradient: 'from-blue-600 to-blue-800',
               },
               {
                 icon: Link2,
                 title: 'Blockchain Secured',
-                description: 'Every vote receives a unique hash and is recorded on an immutable ledger.',
-                gradient: 'from-cyan-600 to-cyan-800'
+                description:
+                  'Every vote receives a unique hash and is recorded on an immutable ledger.',
+                gradient: 'from-cyan-600 to-cyan-800',
               },
               {
                 icon: Shield,
                 title: 'Fully Transparent',
-                description: 'Verify your vote anytime using your unique vote hash. Complete audit trail.',
-                gradient: 'from-violet-600 to-violet-800'
-              }
+                description:
+                  'Verify your vote anytime using your unique vote hash. Complete audit trail.',
+                gradient: 'from-violet-600 to-violet-800',
+              },
             ].map((feature, i) => (
               <motion.div
                 key={i}
@@ -130,10 +147,14 @@ export default function Home() {
                 transition={{ delay: i * 0.1 }}
                 className="relative group p-8 rounded-2xl bg-slate-800/30 border border-slate-700/50 backdrop-blur-sm hover:border-blue-500/30 transition-all duration-300"
               >
-                <div className={`w-14 h-14 rounded-xl bg-gradient-to-br ${feature.gradient} flex items-center justify-center mb-6 shadow-lg`}>
+                <div
+                  className={`w-14 h-14 rounded-xl bg-gradient-to-br ${feature.gradient} flex items-center justify-center mb-6 shadow-lg`}
+                >
                   <feature.icon className="w-7 h-7 text-white" />
                 </div>
-                <h3 className="text-xl font-semibold text-white mb-3">{feature.title}</h3>
+                <h3 className="text-xl font-semibold text-white mb-3">
+                  {feature.title}
+                </h3>
                 <p className="text-slate-400">{feature.description}</p>
               </motion.div>
             ))}
@@ -142,16 +163,23 @@ export default function Home() {
       </section>
 
       {/* Active Elections */}
-      {elections.length > 0 && (
+      {safeElections.length > 0 && (
         <section className="relative py-20 px-4 border-t border-slate-800/50">
           <div className="max-w-6xl mx-auto">
             <div className="flex items-center justify-between mb-10">
               <div>
-                <h2 className="text-3xl font-bold text-white mb-2">Active Elections</h2>
-                <p className="text-slate-400">Cast your vote in ongoing elections</p>
+                <h2 className="text-3xl font-bold text-white mb-2">
+                  Active Elections
+                </h2>
+                <p className="text-slate-400">
+                  Cast your vote in ongoing elections
+                </p>
               </div>
               <Link to={createPageUrl('Elections')}>
-                <Button variant="ghost" className="text-blue-400 hover:text-blue-300 hover:bg-blue-500/10">
+                <Button
+                  variant="ghost"
+                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-500/10"
+                >
                   View All
                   <ChevronRight className="w-4 h-4 ml-1" />
                 </Button>
@@ -159,10 +187,10 @@ export default function Home() {
             </div>
 
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {elections.slice(0, 3).map((election, i) => (
-                <ElectionCard 
-                  key={election.id} 
-                  election={election} 
+              {safeElections.slice(0, 3).map((election, i) => (
+                <ElectionCard
+                  key={election.id}
+                  election={election}
                   hasVoted={hasVotedIn(election.id)}
                   index={i}
                 />
