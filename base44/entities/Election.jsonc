@@ -1,0 +1,46 @@
+{
+  "name": "Election",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Title of the election"
+    },
+    "description": {
+      "type": "string",
+      "description": "Description of the election"
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When voting begins"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When voting ends"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "upcoming",
+        "active",
+        "closed"
+      ],
+      "default": "upcoming"
+    },
+    "total_votes": {
+      "type": "number",
+      "default": 0
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Cover image for the election"
+    }
+  },
+  "required": [
+    "title",
+    "start_date",
+    "end_date"
+  ]
+}

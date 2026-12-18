@@ -1,0 +1,38 @@
+{
+  "name": "Candidate",
+  "type": "object",
+  "properties": {
+    "election_id": {
+      "type": "string",
+      "description": "Reference to the election"
+    },
+    "name": {
+      "type": "string",
+      "description": "Candidate name"
+    },
+    "party": {
+      "type": "string",
+      "description": "Political party or affiliation"
+    },
+    "bio": {
+      "type": "string",
+      "description": "Short biography"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Candidate photo"
+    },
+    "vote_count": {
+      "type": "number",
+      "default": 0
+    },
+    "position": {
+      "type": "number",
+      "description": "Display order"
+    }
+  },
+  "required": [
+    "election_id",
+    "name"
+  ]
+}
