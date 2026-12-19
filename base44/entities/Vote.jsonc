@@ -1,0 +1,36 @@
+{
+  "name": "Vote",
+  "type": "object",
+  "properties": {
+    "election_id": {
+      "type": "string",
+      "description": "Reference to the election"
+    },
+    "candidate_id": {
+      "type": "string",
+      "description": "Reference to the candidate voted for"
+    },
+    "voter_email": {
+      "type": "string",
+      "description": "Email of the voter"
+    },
+    "vote_hash": {
+      "type": "string",
+      "description": "Unique blockchain-style hash for vote verification"
+    },
+    "block_number": {
+      "type": "number",
+      "description": "Simulated block number"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "election_id",
+    "candidate_id",
+    "voter_email",
+    "vote_hash"
+  ]
+}
